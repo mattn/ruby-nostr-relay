@@ -902,7 +902,7 @@ class RelayInfo
         version: "1.0.0",
         limitation: {
           # Updated limitations based on typical relay configurations and NIP-11 spec
-          max_message_length: 65536,
+          max_message_length: 524288,
           max_subscriptions: 20, # Example value, can be configured
           max_filters: 10,       # Example value, can be configured
           max_limit: 500,        # Example value, can be configured
