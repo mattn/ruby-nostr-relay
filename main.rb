@@ -129,6 +129,9 @@ class NostrRelay
   # idle for 100 seconds, so keep well under that.
   PING_INTERVAL = 30
 
+  # NIP-11: Maximum number of filters in a single REQ or COUNT
+  MAX_FILTERS = 10
+
   # NIP-13: Minimum proof of work difficulty required for events (0 disables it)
   MIN_POW_DIFFICULTY = Integer(ENV['MIN_POW_DIFFICULTY'] || '0', exception: false) || 0
 
@@ -242,9 +245,13 @@ class NostrRelay
               when "COUNT"
                 send_count(client, args[0], args[1..-1])
               when "REQ"
-                # Store subscription filters for REQ requests
-                client[:subscriptions][args[0]] = args[1..-1]
-                send_history(client, args[0], args[1..-1])
+                if too_many_filters?(client, args[0], args[1..-1])
+                  client[:subscriptions].delete(args[0])
+                else
+                  # Store subscription filters for REQ requests
+                  client[:subscriptions][args[0]] = args[1..-1]
+                  send_history(client, args[0], args[1..-1])
+                end
               when "AUTH"
                 success, message = handle_auth(args[0], client, relay_url)
                 event_id = args[0].is_a?(Hash) ? args[0]["id"].to_s : ""
@@ -763,7 +770,15 @@ class NostrRelay
     send_message(client, ["EOSE", sub_id])
   end
 
+  # Close a REQ or COUNT that carries more filters than NIP-11 advertises.
+  def too_many_filters?(client, sub_id, filters)
+    return false unless filters.is_a?(Array) && filters.length > MAX_FILTERS
+    send_message(client, ["CLOSED", sub_id.to_s, "error: too many filters"])
+    true
+  end
+
   def send_count(client, sub_id, filters)
+    return if too_many_filters?(client, sub_id, filters)
     unless DB
       send_message(client, ["CLOSED", sub_id, "error: no database connection"])
       return
@@ -904,7 +919,7 @@ class RelayInfo
           # Updated limitations based on typical relay configurations and NIP-11 spec
           max_message_length: 524288,
           max_subscriptions: 20, # Example value, can be configured
-          max_filters: 10,       # Example value, can be configured
+          max_filters: NostrRelay::MAX_FILTERS,
           max_limit: 500,        # Example value, can be configured
           max_subid_length: 100,
           min_prefix: 4,
