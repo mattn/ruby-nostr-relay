@@ -153,6 +153,16 @@ class NostrRelayAuthTest
     end
   end
 
+  def test_rejects_too_many_filters
+    client = {outbox: [], authenticated_pubkeys: {}}
+    filters = Array.new(NostrRelay::MAX_FILTERS + 1) { {'kinds' => [1]} }
+
+    @relay.send(:send_count, client, 'q', filters)
+
+    assert JSON.parse(client[:outbox].first) == ['CLOSED', 'q', 'error: too many filters'], client[:outbox].inspect
+    refute @relay.send(:too_many_filters?, client, 'q', filters.first(NostrRelay::MAX_FILTERS))
+  end
+
   def test_pow_difficulty_counts_leading_zero_bits
     {
       'ffff' => 0, '7fff' => 1, '3fff' => 2, '1fff' => 3, '0fff' => 4,
