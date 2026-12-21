@@ -130,7 +130,7 @@ class NostrRelay
   PING_INTERVAL = 30
 
   # NIP-11: Maximum number of filters in a single REQ or COUNT
-  MAX_FILTERS = 10
+  MAX_FILTERS = 32
 
   # NIP-13: Minimum proof of work difficulty required for events (0 disables it)
   MIN_POW_DIFFICULTY = Integer(ENV['MIN_POW_DIFFICULTY'] || '0', exception: false) || 0
